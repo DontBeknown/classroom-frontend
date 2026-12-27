@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useMemo, useState } from "react";
-import { DEPARTMENT_OPTION } from "@/constants";
+import { DEPARTMENTS } from "@/constants";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { useTable } from "@refinedev/react-table";
@@ -43,7 +43,7 @@ const SubjectList = () => {
             },
             {
                 id: 'department',
-                accessorKey: 'department',
+                accessorKey: 'department.name',
                 size: 150,
                 header: () => <p className="column-title ml-2">Department</p>,
                 cell: ({ getValue }) => <Badge variant="secondary">{getValue<string>()}</Badge>,
@@ -98,10 +98,10 @@ const SubjectList = () => {
                                 <SelectItem value="all">
                                     All Departments
                                 </SelectItem>
-                                {DEPARTMENT_OPTION.map(department => (
-                                    <SelectItem key={department.value}
-                                        value={department.value}>
-                                        {department.label}
+                                {DEPARTMENTS.map(department => (
+                                    <SelectItem key={department}
+                                        value={department}>
+                                        {department}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

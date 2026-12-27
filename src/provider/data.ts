@@ -2,6 +2,10 @@ import { createDataProvider, CreateDataProviderOptions } from "@refinedev/rest";
 import { BACKEND_BASE_URL } from "../constants";
 import { ListResponse } from "@/types";
 
+if (!BACKEND_BASE_URL) {
+    throw new Error("Missing environment variable: VITE_BACKEND_BASE_URL");
+}
+
 const option: CreateDataProviderOptions = {
     getList: {
         getEndpoint: ({ resource }) => resource,
@@ -25,12 +29,12 @@ const option: CreateDataProviderOptions = {
         },
 
         mapResponse: async (respond) => {
-            const payload: ListResponse = await respond.json();
+            const payload: ListResponse = await respond.clone().json();
             return payload.data ?? [];
         },
 
         getTotalCount: async (respond) => {
-            const payload: ListResponse = await respond.json();
+            const payload: ListResponse = await respond.clone().json();
 
             return payload.pagination?.total ?? payload.data?.length ?? 0;
         }

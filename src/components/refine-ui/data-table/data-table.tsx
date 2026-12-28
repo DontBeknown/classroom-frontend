@@ -20,12 +20,10 @@ import { cn } from "@/lib/utils";
 
 type DataTableProps<TData extends BaseRecord> = {
   table: UseTableReturnType<TData, HttpError>;
-  onRowClick?: (record: TData, row: HTMLTableRowElement) => void;
 };
 
 export function DataTable<TData extends BaseRecord>({
   table,
-  onRowClick,
 }: DataTableProps<TData>) {
   const {
     reactTable: { getHeaderGroups, getRowModel, getVisibleLeafColumns },
@@ -166,8 +164,6 @@ export function DataTable<TData extends BaseRecord>({
                   <TableRow
                     key={row.original?.id ?? row.id}
                     data-state={row.getIsSelected() && "selected"}
-                    className={cn(onRowClick && "cursor-pointer focus-within:bg-muted/50")}
-                    onClick={onRowClick && ((event) => onRowClick(row.original, event.currentTarget))}
                   >
                     {row.getVisibleCells().map((cell) => {
                       return (

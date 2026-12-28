@@ -20,13 +20,15 @@ import { cn } from "@/lib/utils";
 
 type DataTableProps<TData extends BaseRecord> = {
   table: UseTableReturnType<TData, HttpError>;
+  onRowClick?: (record: TData, row: HTMLTableRowElement) => void;
 };
 
 export function DataTable<TData extends BaseRecord>({
   table,
+  onRowClick,
 }: DataTableProps<TData>) {
   const {
-    reactTable: { getHeaderGroups, getRowModel, getAllColumns },
+    reactTable: { getHeaderGroups, getRowModel, getVisibleLeafColumns },
     refineCore: {
       tableQuery,
       currentPage,
@@ -37,8 +39,7 @@ export function DataTable<TData extends BaseRecord>({
     },
   } = table;
 
-  const columns = getAllColumns();
-  const leafColumns = table.reactTable.getAllLeafColumns();
+  const columns = getVisibleLeafColumns();
   const isLoading = tableQuery.isLoading;
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -121,7 +122,7 @@ export function DataTable<TData extends BaseRecord>({
                       key={`skeleton-row-${rowIndex}`}
                       aria-hidden="true"
                     >
-                      {leafColumns.map((column) => (
+                      {columns.map((column) => (
                         <TableCell
                           key={`skeleton-cell-${rowIndex}-${column.id}`}
                           style={{
@@ -165,6 +166,8 @@ export function DataTable<TData extends BaseRecord>({
                   <TableRow
                     key={row.original?.id ?? row.id}
                     data-state={row.getIsSelected() && "selected"}
+                    className={cn(onRowClick && "cursor-pointer focus-within:bg-muted/50")}
+                    onClick={onRowClick && ((event) => onRowClick(row.original, event.currentTarget))}
                   >
                     {row.getVisibleCells().map((cell) => {
                       return (

@@ -1,9 +1,28 @@
 import { createDataProvider, CreateDataProviderOptions } from "@refinedev/rest";
 import { BACKEND_BASE_URL } from "../constants";
 import { ListResponse } from "@/types";
+import { HttpError } from "@refinedev/core";
 
 if (!BACKEND_BASE_URL) {
     throw new Error("Missing environment variable: VITE_BACKEND_BASE_URL");
+}
+
+const buildHttpError = async (response: Response): Promise<HttpError> => {
+    let message = 'Request Failed';
+
+    try {
+        const payload = (await response.json()) as { message?: string }
+
+        if (payload?.message) message = payload.message;
+    }
+    catch (error) {
+
+    }
+
+    return {
+        message,
+        statusCode: response.status,
+    }
 }
 
 const option: CreateDataProviderOptions = {
@@ -29,11 +48,17 @@ const option: CreateDataProviderOptions = {
         },
 
         mapResponse: async (respond) => {
+            if (!respond.ok) {
+                throw await buildHttpError(respond);
+            }
             const payload: ListResponse = await respond.clone().json();
             return payload.data ?? [];
         },
 
         getTotalCount: async (respond) => {
+            if (!respond.ok) {
+                throw await buildHttpError(respond);
+            }
             const payload: ListResponse = await respond.clone().json();
 
             return payload.pagination?.total ?? payload.data?.length ?? 0;

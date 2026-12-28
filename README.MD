@@ -1,47 +1,38 @@
-# classroom-frontend
+# Classroom
 
-<div align="center" style="margin: 30px;">
-    <a href="https://refine.dev">
-    <img alt="refine logo" src="https://refine.ams3.cdn.digitaloceanspaces.com/readme/refine-readme-banner.png">
-    </a>
-</div>
-<br/>
+Which classes are nearly full? Who is on each roster? How does a student find the right class? When the answers live in different spreadsheets, messages, and invite links, it takes extra work to keep them current.
 
-This [Refine](https://github.com/refinedev/refine) project was generated with [create refine-app](https://github.com/refinedev/refine/tree/master/packages/create-refine-app).
+Classroom puts the catalog, rosters, and enrollment in one web app. Administrators can see capacity warnings and manage departments, subjects, classes, and accounts. Teachers manage rosters and invite codes for the classes they teach. Students enter a code to join an active class and see their enrollments in **My Classes**.
 
-## Getting Started
+[Open the deployed app](https://classroom-frontend-peach-delta.vercel.app/) · [Backend repository](https://github.com/DontBeknown/classroom-backend)
 
-A React Framework for building internal tools, admin panels, dashboards & B2B apps with unmatched flexibility ✨
+| Guide | What it covers |
+| --- | --- |
+| [Screens and UI design](docs/interface.md) | Screenshots, user workflows, and the light and dark palettes |
+| [Technology stack and hooks](docs/stack.md) | Frameworks, libraries, hosting, monitoring, and shared hooks |
+| [Deploy to Vercel](docs/deployment.md) | Build settings, Railway API routing, and Site24x7 uptime checks |
 
-Refine's hooks and components simplifies the development process and eliminates the repetitive tasks by providing industry-standard solutions for crucial aspects of a project, including authentication, access control, routing, networking, state management, and i18n.
+## Local development
 
-## Available Scripts
+1. Start the [Classroom backend](https://github.com/DontBeknown/classroom-backend/blob/HEAD/docs/development.md) at `http://localhost:8000`. Its `FRONTEND_URL` should be `http://localhost:5173`.
+2. From the frontend repository root, create a `.env` file with this setting.
 
-### Running the development server.
+   ```dotenv
+   VITE_BACKEND_BASE_URL=http://localhost:8000/api
+   ```
 
-```bash
-    npm run dev
-```
+   For class banner uploads, also set `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET` to your Cloudinary cloud name and unsigned upload preset.
 
-### Building for production.
+3. Use Node.js 22 or later and run:
 
-```bash
-    npm run build
-```
+   ```sh
+   npm ci
+   npm run dev
+   ```
 
-### Running the production server.
+4. Open `http://localhost:5173`. Sign in or choose **Create a student account**.
 
-```bash
-    npm run start
-```
-
-## Learn More
-
-To learn more about **Refine**, please check out the [Documentation](https://refine.dev/docs)
-
-- **REST Data Provider** [Docs](https://refine.dev/docs/core/providers/data-provider/#overview)
-- **shadcn/ui** [Docs](https://refine.dev/docs/guides-concepts/general-concepts/#headless-concept)
-- **React Router** [Docs](https://refine.dev/docs/core/providers/router-provider/)
+Use `npm run build` to compile the production site into `dist/`, and `npm run start` to preview the built site locally. To check the repository's data provider tests, run `node --test tests/data.test.mjs`.
 
 ## License
 

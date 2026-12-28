@@ -12,8 +12,10 @@ import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/refine-ui/theme/theme-toggle";
 import { UserAvatar } from "@/components/refine-ui/layout/user-avatar";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
-import { LogOutIcon } from "lucide-react";
+import { LogOutIcon, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { useNavigate } from "react-router";
 
 export const Header = () => {
   const { isMobile } = useSidebar();
@@ -40,6 +42,7 @@ function DesktopHeader() {
         "z-40"
       )}
     >
+      <GlobalSearch />
       <ThemeToggle />
       <UserDropdown />
     </header>
@@ -112,9 +115,23 @@ function MobileHeader() {
         </h2>
       </div>
 
+      <GlobalSearch />
       <ThemeToggle className={cn("h-8", "w-8")} />
+      <UserDropdown />
     </header>
   );
+}
+
+function GlobalSearch() {
+  const navigate = useNavigate();
+  return <form role="search" className="search-field min-w-0 flex-1" onSubmit={event => {
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get("q")).trim();
+    if (q) navigate(`/search?${new URLSearchParams({ q })}`);
+  }}>
+    <Search className="search-icon pointer-events-none" aria-hidden />
+    <Input className="pl-9" name="q" aria-label="Search classroom records" placeholder="Search classroom…" maxLength={150} required />
+  </form>;
 }
 
 const UserDropdown = () => {

@@ -29,7 +29,7 @@ const option: CreateDataProviderOptions = {
     getList: {
         getEndpoint: ({ resource }) => resource,
 
-        buildQueryParams: async ({ resource, pagination, filters }) => {
+        buildQueryParams: async ({ pagination, filters, sorters }) => {
             const page = pagination?.currentPage ?? 1;
             const pageSize = pagination?.pageSize ?? 10;
 
@@ -37,20 +37,15 @@ const option: CreateDataProviderOptions = {
 
             filters?.forEach((filter) => {
                 const field = 'field' in filter ? filter.field : '';
+                if (filter.value === undefined || filter.value === null || filter.value === "") return;
                 const value = String(filter.value);
-
-                if (resource === 'subjects') {
-                    if (field === 'department') params.department = value;
-                    if (field === 'name' || field === 'code') params.search = value;
-                }
-                if (resource === 'classes') {
-                    if (field === 'name') params.search = value;
-                    if (field === 'status') params.status = value;
-                }
-                if (resource === 'users' && field === 'role' && filter.operator === 'eq') {
-                    params.role = value;
-                }
-            })
+                if (["name", "code", "search"].includes(field)) params.search = value;
+                if (["department", "departmentId", "role", "status", "capacity", "from", "to"].includes(field)) params[field] = value;
+            });
+            if (sorters?.[0]) {
+                params.sort = sorters[0].field;
+                params.order = sorters[0].order;
+            }
             return params;
         },
 
@@ -78,6 +73,7 @@ const option: CreateDataProviderOptions = {
         buildBodyParams: async ({ variables }) => variables,
 
         mapResponse: async (respond) => {
+            if (!respond.ok) throw await buildHttpError(respond);
             const json: CreateResponse = await respond.clone().json();
 
             return json.data ?? [];
@@ -88,6 +84,7 @@ const option: CreateDataProviderOptions = {
         getEndpoint: ({ resource, id }) => `${resource}/${id}`,
 
         mapResponse: async (respond) => {
+            if (!respond.ok) throw await buildHttpError(respond);
             const json: GetOneResponse = await respond.clone().json();
 
             return json.data ?? [];
@@ -96,6 +93,6 @@ const option: CreateDataProviderOptions = {
 }
 
 
-const { dataProvider } = createDataProvider(BACKEND_BASE_URL, option);
+const { dataProvider } = createDataProvider(BACKEND_BASE_URL, option, { credentials: "include" });
 
 export { dataProvider };

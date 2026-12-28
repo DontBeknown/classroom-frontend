@@ -10,29 +10,44 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ShowButton } from '@/components/refine-ui/buttons/show';
+import { DataTableSorter } from '@/components/refine-ui/data-table/data-table-sorter';
+import { useIdentity } from '@/lib/identity';
+import { DateFilters, filterValue } from '@/pages/list-filters';
+import { JoinClass } from '@/pages/records';
 
 type ClassListItem = {
     id: number;
     name: string;
     description: string;
     capacity: number;
+    enrolledCount: number;
+    capacityBand: 'available' | 'near' | 'full';
     status: 'active' | 'inactive' | 'archived';
     subject: { name: string; code: string };
     teacher: { name: string };
 };
 
 const columns: ColumnDef<ClassListItem>[] = [
-    { accessorKey: 'name', header: 'Class' },
+    { accessorKey: 'name', header: ({ column }) => <span className="column-title">Class <DataTableSorter column={column} /></span> },
     {
         id: 'subject',
         accessorFn: ({ subject }) => `${subject.name} (${subject.code})`,
         header: 'Subject',
     },
     { id: 'teacher', accessorKey: 'teacher.name', header: 'Teacher' },
-    { accessorKey: 'capacity', header: 'Capacity', size: 90 },
+    {
+        accessorKey: 'capacity',
+        header: ({ column }) => <span className="column-title">Capacity <DataTableSorter column={column} /></span>,
+        size: 145,
+        cell: ({ row }) => <span>
+            {row.original.enrolledCount ?? 0} / {row.original.capacity}
+            {row.original.capacityBand === "full" && <Badge variant="destructive" className="ml-2">Full</Badge>}
+            {row.original.capacityBand === "near" && <Badge variant="secondary" className="ml-2">Near capacity</Badge>}
+        </span>,
+    },
     {
         accessorKey: 'status',
-        header: 'Status',
+        header: ({ column }) => <span className="column-title">Status <DataTableSorter column={column} /></span>,
         size: 100,
         cell: ({ row }) => (
             <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'} className="capitalize">
@@ -54,6 +69,7 @@ const columns: ColumnDef<ClassListItem>[] = [
 ];
 
 const ClassesList = () => {
+    const { role } = useIdentity();
     const tableContainer = useRef<HTMLDivElement>(null);
     const [tableWidth, setTableWidth] = useState(0);
 
@@ -80,16 +96,20 @@ const ClassesList = () => {
         refineCoreProps: {
             resource: 'classes',
             pagination: { pageSize: 10, mode: 'server' },
+            sorters: { mode: 'server' },
         },
     });
     const { tableQuery, filters, setFilters, setCurrentPage } = table.refineCore;
-    const searchQuery = filters.find(filter => 'field' in filter && filter.field === 'name')?.value ?? '';
-    const status = filters.find(filter => 'field' in filter && filter.field === 'status')?.value ?? 'all';
+    const update = (field: string, value: string) => {
+        setFilters([{ field, operator: field === "name" ? "contains" : "eq", value: value || undefined }]);
+        setCurrentPage(1);
+    };
 
     return (
         <ListView>
             <Breadcrumb />
-            <h1 className="page-title">List of Classes</h1>
+            <h1 className="page-title">{role === "student" ? "My Classes" : "List of Classes"}</h1>
+            {role === "student" && <JoinClass />}
             <div className="actions-row">
                 <div className="search-field">
                     <Search className="search-icon" />
@@ -97,18 +117,12 @@ const ClassesList = () => {
                         aria-label="Search by class name, subject name, or subject code"
                         placeholder="Search classes..."
                         className="pl-10 w-full"
-                        value={searchQuery}
-                        onChange={(event) => {
-                            setFilters([{ field: 'name', operator: 'contains', value: event.target.value || undefined }]);
-                            setCurrentPage(1);
-                        }}
+                        value={filterValue(filters, "name")}
+                        onChange={event => update("name", event.target.value)}
                     />
                 </div>
-                <div className="flex gap-2">
-                    <Select value={status} onValueChange={(value) => {
-                        setFilters([{ field: 'status', operator: 'eq', value: value === 'all' ? undefined : value }]);
-                        setCurrentPage(1);
-                    }}>
+                <div className="flex flex-wrap gap-2">
+                    <Select value={filterValue(filters, "status") || "all"} onValueChange={value => update("status", value === "all" ? "" : value)}>
                         <SelectTrigger aria-label="Filter by status">
                             <SelectValue />
                         </SelectTrigger>
@@ -119,7 +133,16 @@ const ClassesList = () => {
                             <SelectItem value="archived">Archived</SelectItem>
                         </SelectContent>
                     </Select>
-                    <CreateButton />
+                    <Select value={filterValue(filters, "capacity") || "all"} onValueChange={value => update("capacity", value === "all" ? "" : value)}>
+                        <SelectTrigger aria-label="Filter by capacity"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Any Capacity</SelectItem>
+                            <SelectItem value="available">Available</SelectItem>
+                            <SelectItem value="near">Near Capacity</SelectItem>
+                            <SelectItem value="full">Full</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    {role === "admin" && <CreateButton />}
                 </div>
             </div>
             <div ref={tableContainer} className="min-w-0">
@@ -129,6 +152,7 @@ const ClassesList = () => {
                     <DataTable table={table} />
                 )}
             </div>
+            <DateFilters filters={filters} onChange={update} />
         </ListView>
     );
 };

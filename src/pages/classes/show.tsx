@@ -1,6 +1,6 @@
-import React from "react";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import { useShow } from "@refinedev/core";
-import { ClassDetails } from "@/types";
 import { ShowView, ShowViewHeader } from "@/components/refine-ui/views/show-view";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +8,19 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { AdvancedImage } from "@cloudinary/react";
 import { bannerPhoto } from "@/lib/cloudinary";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useIdentity } from "@/lib/identity";
+import { send } from "@/lib/api";
+import { initials, statusText, type RecordRow } from "@/pages/catalog";
+import { Confirm, Invite, Roster, Seats } from "@/pages/records";
 
 const Show = () => {
-    const { query } = useShow<ClassDetails>({ resource: "classes" });
+    const { role } = useIdentity();
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const { query } = useShow<RecordRow>({ resource: "classes", id });
+    const [deleteError, setDeleteError] = useState("");
+    const [deleting, setDeleting] = useState(false);
 
     const classDetails = query.data?.data;
     const { isLoading, isError } = query;
@@ -18,34 +28,32 @@ const Show = () => {
     if (isLoading || isError || !classDetails) {
         return (
             <ShowView className="class-view class-show">
-                <ShowViewHeader resource="classes" title="Class Details">
-                    <p className="state-message">
-                        {isLoading ? "Loading class detail..."
-                            : isError ? "Error occurred"
-                                : "No data available"}
-                    </p>
-                </ShowViewHeader>
+                <ShowViewHeader resource="classes" title="Class Details" />
+                <p className="state-message" role={isError ? "alert" : "status"}>
+                    {isLoading ? "Loading class detail..." : query.error?.message ?? "No data available"}
+                </p>
             </ShowView>
         )
     }
 
     const teacherName = classDetails.teacher?.name ?? "Unknown";
-    const teacherInitials =
-        teacherName
-            .split('')
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0]?.toUpperCase())
-            .join('')
-
-    const placehodlrUrl = `https://placehold.co/600x400?text=${encodeURIComponent(teacherInitials || 'NA')}`;
-
-    const { name, description, status, capacity,
+    const { name, description, status,
         bannerUrl, bannerCldPubId, subject, teacher, department, } = classDetails;
+    const refresh = () => { void query.refetch(); };
 
     return (
         <ShowView className="class-view class-show">
-            <ShowViewHeader resource="classes" title="Class Details" />
+            <ShowViewHeader resource="classes" title="Class Details">
+                {role === "admin" && <Confirm title={`Delete ${name}?`} description="Remove all enrollments before deleting this class." onConfirm={async () => {
+                    setDeleteError("");
+                    setDeleting(true);
+                    try { await send(`classes/${classDetails.id}`, "DELETE"); navigate("/classes"); }
+                    catch (error) { setDeleteError((error as Error).message); setDeleting(false); }
+                }}>
+                    <Button variant="destructive" disabled={deleting}>Delete</Button>
+                </Confirm>}
+            </ShowViewHeader>
+            {deleteError && <p className="state-message is-error" role="alert">{deleteError}</p>}
             <div className="banner">
                 {bannerCldPubId ? (
                     <AdvancedImage alt="Class banner" cldImg={bannerPhoto(bannerCldPubId, name)} />
@@ -62,11 +70,11 @@ const Show = () => {
                         <h1>{name}</h1>
                         <p>{description}</p>
                     </div>
-                    <div>
-                        <Badge variant="outline">{capacity}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Seats row={classDetails} />
                         <Badge variant={status === "active" ?
                             "default" : "secondary"} data-status={status}>
-                            {status.toUpperCase()}
+                            {status ? statusText[status] : "Unknown"}
                         </Badge>
                     </div>
                 </div>
@@ -74,12 +82,13 @@ const Show = () => {
                     <div className="instructor">
                         <p>Instructor</p>
                         <div>
-                            <img src={teacher?.image ?? placehodlrUrl}
-                                alt={teacherName} />
+                            <Avatar className="size-13">
+                                <AvatarImage src={teacher?.image} alt={teacherName} />
+                                <AvatarFallback>{initials(teacherName)}</AvatarFallback>
+                            </Avatar>
 
                             <div>
                                 <p>{teacherName}</p>
-                                <p>{teacher?.email ?? 'No email available'}</p>
                             </div>
                         </div>
                     </div>
@@ -103,17 +112,17 @@ const Show = () => {
                 </div>
                 <Separator />
 
-                <div className="join">
-                    <h2>Join Class</h2>
-
-                    <ol>
-                        <li>Ask your teracher for the invite code</li>
-                        <li>Click on the "Join Class" button</li>
-                        <li>Enter the invite code and submit</li>
-                    </ol>
-                </div>
-                <Button size="lg" className="w-full">Join Class</Button>
+                <section className="space-y-2">
+                    <h2 className="text-sm font-semibold">Weekly schedule</h2>
+                    {classDetails.schedules?.length ? <ul className="schedule-list">{classDetails.schedules.map(entry =>
+                        <li key={`${entry.day}/${entry.startTime}`}><strong>{entry.day}</strong><span>{entry.startTime}–{entry.endTime}</span></li>)}</ul>
+                        : <p className="text-muted-foreground text-sm">No schedule has been set.</p>}
+                </section>
             </Card>
+            {role !== "student" && <>
+                <Invite row={classDetails} reload={refresh} />
+                <Roster key={classDetails.id} row={classDetails} onUpdate={refresh} />
+            </>}
         </ShowView>
     );
 }

@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "@refinedev/react-hook-form"
+import { useFieldArray } from "react-hook-form";
 import { classSchema } from "@/lib/schema.ts";
 import * as z from "zod";
 
@@ -19,12 +20,13 @@ import {
     FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { Loader2 } from "lucide-react";
 import UploadWidget from "@/components/upload-widget.tsx";
-import { Subject, User } from "@/types";
+import { Subject, UploadWidgetValue, User } from "@/types";
+import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "@/constants";
+import { days } from "@/pages/catalog";
 
 
 const Create = () => {
@@ -32,9 +34,11 @@ const Create = () => {
 
     const form = useForm({
         resolver: zodResolver(classSchema),
+        defaultValues: { name: "", description: "", capacity: 50, status: "active", schedules: [] },
         refineCoreProps: {
             resource: "classes",
             action: "create",
+            redirect: "show",
         }
     });
 
@@ -44,6 +48,7 @@ const Create = () => {
         formState: { isSubmitting, errors },
         control,
     } = form;
+    const { fields: schedules, append, remove } = useFieldArray({ control, name: "schedules" });
 
     const onSubmit = async (values: z.infer<typeof classSchema>) => {
         try {
@@ -78,21 +83,10 @@ const Create = () => {
 
     const bannerPublicId = form.watch('bannerCldPubId');
 
-    const setBannerImage = (file: any, field: any) => {
-        if (file) {
-            field.onChange(file.url);
-            form.setValue('bannerCldPubId', file.publicId, {
-                shouldValidate: true,
-                shouldDirty: true,
-            });
-        }
-        else {
-            field.onChange('');
-            form.setValue('bannerCldPubId', '', {
-                shouldValidate: true,
-                shouldDirty: true,
-            });
-        }
+    const setBannerImage = (file: UploadWidgetValue | null) => {
+        const update = { shouldValidate: true, shouldDirty: true };
+        form.setValue("bannerUrl", file?.url ?? "", update);
+        form.setValue("bannerCldPubId", file?.publicId ?? "", update);
     }
     return (
         <CreateView className="class-view">
@@ -119,21 +113,21 @@ const Create = () => {
                     <CardContent className="mt-7">
                         <Form {...form}>
                             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-                                <div className="space-y-3">
+                                {CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET && <div className="space-y-3">
                                     <FormField
                                         control={control}
                                         name="bannerUrl"
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>
-                                                    Banner Image <span className="text-orange-600">*</span>
+                                                    Banner Image
                                                 </FormLabel>
                                                 <FormControl>
                                                     <UploadWidget value={field.value ? {
                                                         url: field.value,
                                                         publicId: bannerPublicId ?? ''
                                                     } : null}
-                                                        onChange={(file: any) => setBannerImage(file, field)}
+                                                        onChange={setBannerImage}
                                                     />
                                                 </FormControl>
                                                 <FormMessage />
@@ -144,7 +138,7 @@ const Create = () => {
                                             </FormItem>
                                         )}
                                     />
-                                </div>
+                                </div>}
                                 <FormField
                                     control={control}
                                     name="name"
@@ -292,6 +286,7 @@ const Create = () => {
                                                     <SelectContent>
                                                         <SelectItem value="active">Active</SelectItem>
                                                         <SelectItem value="inactive">Inactive</SelectItem>
+                                                            <SelectItem value="archived">Archived</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                                 <FormMessage />
@@ -317,6 +312,21 @@ const Create = () => {
                                     )}
                                 />
 
+                                <fieldset className="space-y-3">
+                                    <legend className="text-sm font-medium">Weekly schedule</legend>
+                                    {schedules.map((schedule, index) => <div key={schedule.id} className="flex flex-wrap items-end gap-2">
+                                        <label className="grid gap-1 text-sm">Day
+                                            <select className="h-9 rounded-md border bg-background px-2" {...form.register(`schedules.${index}.day`)}>
+                                                {days.map(day => <option key={day}>{day}</option>)}
+                                            </select>
+                                        </label>
+                                        <label className="grid gap-1 text-sm">Starts<Input type="time" required {...form.register(`schedules.${index}.startTime`)} /></label>
+                                        <label className="grid gap-1 text-sm">Ends<Input type="time" required {...form.register(`schedules.${index}.endTime`)} /></label>
+                                        <Button type="button" variant="ghost" onClick={() => remove(index)}>Remove</Button>
+                                    </div>)}
+                                    <Button type="button" variant="outline" disabled={schedules.length >= 30}
+                                        onClick={() => append({ day: "Monday", startTime: "09:00", endTime: "10:00" })}>Add time</Button>
+                                </fieldset>
                                 <Separator />
 
                                 <Button type="submit" size="lg" className="w-full">

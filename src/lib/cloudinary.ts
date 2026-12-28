@@ -14,6 +14,10 @@ const cld = new Cloudinary({
     }
 });
 export const bannerPhoto = (imageCldPubId: string, name: string) => {
+    if (!imageCldPubId || !name) {
+        throw new Error("Missing image public ID or name");
+    }
+
     return cld
         .image(imageCldPubId)
         .resize(fill())

@@ -3,26 +3,28 @@ import { ListView } from "@/components/refine-ui/views/list-view";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
-import { useMemo, useState } from "react";
-import { DEPARTMENTS } from "@/constants";
+import { useMemo } from "react";
+import { useList } from "@refinedev/core";
+import { Link } from "react-router";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { useTable } from "@refinedev/react-table";
 import { Subject } from "@/types";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
+import { DataTableSorter } from "@/components/refine-ui/data-table/data-table-sorter";
+import { useIdentity } from "@/lib/identity";
+import { detailsPath } from "@/pages/catalog";
+import { DateFilters, filterValue } from "@/pages/list-filters";
 
 
 const SubjectList = () => {
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedDepatment, setSelectedDepartment] = useState('all');
-
-    const departmentFilters = selectedDepatment === 'all' ? [] : [
-        { field: 'department', operator: 'eq' as const, value: selectedDepatment }
-    ];
-    const searchFilters = searchQuery ? [
-        { field: 'name', operator: 'contains' as const, value: searchQuery }
-    ] : [];
+    const { role } = useIdentity();
+    const { query: departments } = useList<{ id: number; name: string }>({
+        resource: "departments",
+        pagination: { pageSize: 100 },
+        sorters: [{ field: "name", order: "asc" }],
+    });
 
     const subjecttable = useTable<Subject>({
         columns: useMemo<ColumnDef<Subject>[]>(() => [
@@ -30,15 +32,15 @@ const SubjectList = () => {
                 id: 'code',
                 accessorKey: 'code',
                 size: 100,
-                header: () => <p className="column-title ml-2">Code</p>,
+                header: ({ column }) => <p className="column-title ml-2">Code <DataTableSorter column={column} /></p>,
                 cell: ({ getValue }) => <Badge>{getValue<string>()}</Badge>
             },
             {
                 id: 'name',
                 accessorKey: 'name',
                 size: 200,
-                header: () => <p className="column-title ml-2">Name</p>,
-                cell: ({ getValue }) => <span className="text-foreground">{getValue<string>()}</span>,
+                header: ({ column }) => <p className="column-title ml-2">Name <DataTableSorter column={column} /></p>,
+                cell: ({ row }) => <Link className="text-foreground hover:underline" to={detailsPath("subjects", row.original.id)}>{row.original.name}</Link>,
                 filterFn: 'includesString'
             },
             {
@@ -59,16 +61,14 @@ const SubjectList = () => {
         refineCoreProps: {
             resource: 'subjects',
             pagination: { pageSize: 10, mode: 'server' },
-            filters: {
-                permanent: [...departmentFilters, ...searchFilters]
-            },
-            sorters: {
-                initial: [
-                    { field: 'id', order: 'desc' }
-                ]
-            }
+            sorters: { mode: "server" },
         }
     });
+    const { filters, setFilters, setCurrentPage, tableQuery } = subjecttable.refineCore;
+    const update = (field: string, value: string) => {
+        setFilters([{ field, operator: field === "name" ? "contains" : "eq", value: value || undefined }]);
+        setCurrentPage(1);
+    };
     return (
         <ListView>
             <Breadcrumb />
@@ -83,14 +83,14 @@ const SubjectList = () => {
                             aria-label="Search by name"
                             placeholder="Search by name..."
                             className="pl-10 w-full"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
+                            value={filterValue(filters, "name")}
+                            onChange={event => update("name", event.target.value)}
                         />
                     </div>
 
                     <div className="flex gap-2 w-full sm:w-auto">
-                        <Select value={selectedDepatment} onValueChange={setSelectedDepartment}>
-                            <SelectTrigger>
+                        <Select value={filterValue(filters, "departmentId") || "all"} onValueChange={value => update("departmentId", value === "all" ? "" : value)}>
+                            <SelectTrigger aria-label="Filter by department">
                                 <SelectValue placeholder="Filter by department" />
                             </SelectTrigger>
 
@@ -98,20 +98,22 @@ const SubjectList = () => {
                                 <SelectItem value="all">
                                     All Departments
                                 </SelectItem>
-                                {DEPARTMENTS.map(department => (
-                                    <SelectItem key={department}
-                                        value={department}>
-                                        {department}
+                                {departments.data?.data.map(department => (
+                                    <SelectItem key={department.id}
+                                        value={String(department.id)}>
+                                        {department.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
-                        <CreateButton />
+                        {role === "admin" && <CreateButton />}
                     </div>
                 </div>
             </div>
 
-            <DataTable table={subjecttable} />
+            {departments.isError && <p role="alert" className="text-destructive">{departments.error.message}</p>}
+            {tableQuery.isError ? <p role="alert" className="text-destructive">{tableQuery.error.message}</p> : <DataTable table={subjecttable} />}
+            <DateFilters filters={filters} onChange={update} />
         </ListView>
     );
 };

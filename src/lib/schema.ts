@@ -48,14 +48,16 @@ export const classSchema = z.object({
             required_error: "Capacity is required",
             invalid_type_error: "Capacity is required",
         })
-        .min(1, "Capacity must be at least 1"),
-    status: z.enum(["active", "inactive"]),
+        .int()
+        .min(1, "Capacity must be at least 1")
+        .max(2147483647),
+    status: z.enum(["active", "inactive", "archived"]),
     bannerUrl: z
         .string({ required_error: "Class banner is required" })
-        .min(1, "Class banner is required"),
+        .optional(),
     bannerCldPubId: z
         .string({ required_error: "Banner reference is required" })
-        .min(1, "Banner reference is required"),
+        .optional(),
     inviteCode: z.string().optional(),
     schedules: z.array(scheduleSchema).optional(),
 });

@@ -37,6 +37,7 @@ export const ShowViewHeader = ({
   title: titleFromProps,
   wrapperClassName,
   headerClassName,
+  children,
 }: ShowViewHeaderProps) => {
   const back = useBack();
 
@@ -87,11 +88,12 @@ export const ShowViewHeader = ({
             recordItemId={recordItemId}
             resource={resourceName}
           />
-          <EditButton
+          {resource?.edit && <EditButton
             variant="outline"
             recordItemId={recordItemId}
             resource={resourceName}
-          />
+          />}
+          {children}
         </div>
       </div>
     </div>

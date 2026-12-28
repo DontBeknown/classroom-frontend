@@ -1,6 +1,6 @@
 import { createDataProvider, CreateDataProviderOptions } from "@refinedev/rest";
 import { BACKEND_BASE_URL } from "../constants";
-import { ListResponse } from "@/types";
+import { CreateResponse, ListResponse } from "@/types";
 import { HttpError } from "@refinedev/core";
 
 if (!BACKEND_BASE_URL) {
@@ -11,9 +11,9 @@ const buildHttpError = async (response: Response): Promise<HttpError> => {
     let message = 'Request Failed';
 
     try {
-        const payload = (await response.json()) as { message?: string }
-
-        if (payload?.message) message = payload.message;
+        const payload = await response.json();
+        const detail = payload?.message || payload?.error;
+        if (typeof detail === 'string' && detail) message = detail;
     }
     catch (error) {
 
@@ -43,6 +43,9 @@ const option: CreateDataProviderOptions = {
                     if (field === 'department') params.department = value;
                     if (field === 'name' || field === 'code') params.search = value;
                 }
+                if (resource === 'users' && field === 'role' && filter.operator === 'eq') {
+                    params.role = value;
+                }
             })
             return params;
         },
@@ -63,8 +66,21 @@ const option: CreateDataProviderOptions = {
 
             return payload.pagination?.total ?? payload.data?.length ?? 0;
         }
+    },
+
+    create: {
+        getEndpoint: ({ resource }) => resource,
+
+        buildBodyParams: async ({ variables }) => variables,
+
+        mapResponse: async (respond) => {
+            const json: CreateResponse = await respond.clone().json();
+
+            return json.data ?? [];
+        }
     }
 }
+
 
 const { dataProvider } = createDataProvider(BACKEND_BASE_URL, option);
 

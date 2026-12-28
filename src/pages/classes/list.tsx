@@ -7,9 +7,9 @@ import { DataTable } from '@/components/refine-ui/data-table/data-table';
 import { Breadcrumb } from '@/components/refine-ui/layout/breadcrumb';
 import { ListView } from '@/components/refine-ui/views/list-view';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ShowButton } from '@/components/refine-ui/buttons/show';
 
 type ClassListItem = {
     id: number;
@@ -21,59 +21,8 @@ type ClassListItem = {
     teacher: { name: string };
 };
 
-function ClassDetailsDialog({ item, trigger, onClose }: {
-    item: ClassListItem;
-    trigger: HTMLButtonElement | null;
-    onClose: () => void;
-}) {
-    return (
-        <Dialog open onOpenChange={onClose}>
-            <DialogContent
-                className="max-h-[85dvh] overflow-y-auto whitespace-normal"
-                onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    trigger?.focus();
-                }}
-            >
-                <DialogTitle className="pr-8 wrap-anywhere">{item.name}</DialogTitle>
-                <DialogDescription>Class details</DialogDescription>
-                <dl className="grid gap-3 text-sm wrap-anywhere">
-                    <div>
-                        <dt className="font-medium">Subject</dt>
-                        <dd>{item.subject.name} ({item.subject.code})</dd>
-                    </div>
-                    <div>
-                        <dt className="font-medium">Teacher</dt>
-                        <dd>{item.teacher.name}</dd>
-                    </div>
-                    <div>
-                        <dt className="font-medium">Capacity</dt>
-                        <dd>{item.capacity}</dd>
-                    </div>
-                    <div>
-                        <dt className="font-medium">Status</dt>
-                        <dd className="capitalize">{item.status}</dd>
-                    </div>
-                    <div>
-                        <dt className="font-medium">Description</dt>
-                        <dd className="whitespace-pre-wrap">{item.description || 'No description provided.'}</dd>
-                    </div>
-                </dl>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 const columns: ColumnDef<ClassListItem>[] = [
-    {
-        accessorKey: 'name',
-        header: 'Class',
-        cell: ({ row }) => (
-            <button type="button" aria-haspopup="dialog" className="block w-full cursor-pointer truncate text-left">
-                {row.original.name}
-            </button>
-        ),
-    },
+    { accessorKey: 'name', header: 'Class' },
     {
         id: 'subject',
         accessorFn: ({ subject }) => `${subject.name} (${subject.code})`,
@@ -92,15 +41,21 @@ const columns: ColumnDef<ClassListItem>[] = [
         ),
     },
     { accessorKey: 'description', header: 'Description', size: 250 },
+    {
+        id: 'details',
+        size: 140,
+        header: () => <p className="column-title">Details</p>,
+        cell: ({ row }) => <ShowButton
+            resource="classes"
+            recordItemId={row.original.id}
+            variant="outline"
+            size="sm">View</ShowButton>
+    }
 ];
 
 const ClassesList = () => {
     const tableContainer = useRef<HTMLDivElement>(null);
     const [tableWidth, setTableWidth] = useState(0);
-    const [selectedClass, setSelectedClass] = useState<{
-        item: ClassListItem;
-        trigger: HTMLButtonElement | null;
-    } | null>(null);
 
     useEffect(() => {
         const container = tableContainer.current;
@@ -171,16 +126,9 @@ const ClassesList = () => {
                 {tableQuery.isError ? (
                     <p role="alert" className="text-destructive">Could not load classes. {tableQuery.error.message}</p>
                 ) : (
-                    <DataTable
-                        table={table}
-                        onRowClick={(item, row) => setSelectedClass({
-                            item,
-                            trigger: row.querySelector('button[aria-haspopup="dialog"]'),
-                        })}
-                    />
+                    <DataTable table={table} />
                 )}
             </div>
-            {selectedClass && <ClassDetailsDialog {...selectedClass} onClose={() => setSelectedClass(null)} />}
         </ListView>
     );
 };
